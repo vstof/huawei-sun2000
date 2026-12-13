@@ -24,6 +24,8 @@ export function registerWidgets(gladys) {
   gladys.onWidgetGet(WIDGET_KEYS.lines, (options) => stringsWidget(gladys, options ?? {}));
   setProductionRefresh(() => gladys.requestWidgetRefresh(WIDGET_KEYS.production));
   setStringsRefresh(() => gladys.requestWidgetRefresh(WIDGET_KEYS.lines));
-  gladys.onWidgetAction(WIDGET_KEYS.production, (actionKey) => handleProductionAction(actionKey));
+  gladys.onWidgetAction(WIDGET_KEYS.production, (actionKey, params, { values } = {}) =>
+    handleProductionAction(actionKey, values),
+  );
   gladys.onWidgetAction(WIDGET_KEYS.lines, (actionKey) => handleStringsAction(actionKey));
 }

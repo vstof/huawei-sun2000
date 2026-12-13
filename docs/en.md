@@ -195,8 +195,8 @@ production lives in a single widget whose buttons switch the displayed view.
 
 ### "Huawei SUN2000 — Production" — one widget, three views
 
-Three tab-like buttons switch the period on display (the active tab is
-highlighted). Each period is charted at the finer grain:
+A **View: Day / Month / Year** button opens a small form to choose the
+period on display. Each period is charted at the finer grain:
 
 - **Day**: the selected day's production **hour by hour** (24 bars);
 - **Month**: the selected month's production **day by day** (one bar per
@@ -210,13 +210,12 @@ the chart title, so the card keeps all its space for the chart. Days and
 months the integration never read are absent from the bars: no value is
 invented.
 
-The **Previous** button steps back one period. Once you are in the past,
-the **active tab becomes the Next button** (a right chevron, "Next day" /
-"Next month" / "Next year"): one tap steps forward, while Gladys still sees
-only four buttons. Clicking another tab switches view and returns to the
-current period. Navigation stops at the first recorded period (an explicit
-message beyond) and cannot go past the current one; after a module restart
-the view comes back to the current period.
+**Previous** and **Next** sit side by side (Next to the right of Previous):
+each steps one period back or forward, whatever the current position.
+Choosing a view in the picker returns to the current period. Navigation
+stops at the first recorded period (an explicit message beyond) and cannot
+go past the current one; after a module restart the view comes back to the
+current period.
 
 ### "Huawei SUN2000 — PV lines" — production per row
 

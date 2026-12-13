@@ -349,10 +349,17 @@ test('the production widget opens on the day view: hourly chart + period heading
   assert.equal(chart.series[0].points[14].v, 0.5);
   assert.equal(chart.series[0].points.filter((point) => point.v > 0).length, 3, 'the observed hours');
 
-  // Tab-like buttons: Day / Month / Year + Previous.
-  assert.deepEqual(buttonsOf(content).map((button) => button.label.en), ['Day', 'Month', 'Year', 'Previous']);
-  assert.equal(buttonsOf(content)[0].style, 'primary', 'the active tab is highlighted');
-  assert.equal(buttonsOf(content)[0].action.key, 'view_day');
+  // One view picker, then Previous immediately followed by Next.
+  const buttons = buttonsOf(content);
+  assert.deepEqual(buttons.map((button) => button.label.en), ['View: Day', 'Previous', 'Next']);
+  assert.equal(buttons[0].style, 'primary', 'the view picker stands out');
+  assert.equal(buttons[0].action.key, 'view_select');
+  const field = buttons[0].action.fields[0];
+  assert.equal(field.key, 'view');
+  assert.equal(field.type, 'select');
+  assert.deepEqual(field.options.map((option) => option.value), ['day', 'month', 'year']);
+  assert.equal(field.default, 'day', 'the form is pre-filled with the current view');
+  assert.deepEqual(buttons.slice(1).map((button) => button.action.key), ['nav', 'nav_next']);
 });
 
 test('the production widget switches to the month view (one bar per day)', async () => {
@@ -406,7 +413,7 @@ test('the production widget switches to the year view (one bar per month)', asyn
   assert.match(headingOf(content).text.en, new RegExp(`${year} · `), 'the year is the heading period');
 });
 
-test('the production widget steps back with Previous and forward with the active tab', async () => {
+test('the production widget steps back with Previous and forward with Next', async () => {
   const gladys = createFakeGladys();
   await tempStats();
   registerWidgets(gladys);
@@ -425,25 +432,24 @@ test('the production widget steps back with Previous and forward with the active
     previous.components.some((c) => c.type === 'text' && c.variant === 'caption' && /Pas de détail horaire/.test(c.text.fr)),
     'no hourly detail for a day recorded before this version',
   );
-  // In the past, the active tab becomes the Next button (keeps 4 buttons).
-  assert.deepEqual(buttonsOf(previous).map((b) => b.label.en), ['Next day', 'Month', 'Year', 'Previous']);
-  assert.equal(buttonsOf(previous)[0].action.key, 'nav_next');
-  assert.equal(buttonsOf(previous)[0].style, 'primary');
+  // The three buttons stay put in the past: Next is right of Previous.
+  assert.deepEqual(buttonsOf(previous).map((b) => b.label.en), ['View: Day', 'Previous', 'Next']);
 
   const nextToast = await productionAction(gladys)('nav_next', undefined, { settings: {} });
   assert.match(nextToast.fr, /Jour suivant/);
   const back = await productionWidget(gladys, { language: 'fr' });
   assert.match(headingOf(back).text.fr, /2 kWh/, 'today again');
-  assert.deepEqual(buttonsOf(back).map((b) => b.label.en), ['Day', 'Month', 'Year', 'Previous']);
+  assert.deepEqual(buttonsOf(back).map((b) => b.label.en), ['View: Day', 'Previous', 'Next']);
 
   const blocked = await productionAction(gladys)('nav_next', undefined, { settings: {} });
   assert.match(blocked.fr, /Période courante/, 'cannot go past the current period');
 
-  // Any other tab switches view and comes back to the current period.
+  // The picker switches view (through its form value) and returns to the
+  // current period.
   await productionAction(gladys)('nav', undefined, { settings: {} });
-  await productionAction(gladys)('view_month', undefined, { settings: {} });
+  await productionAction(gladys)('view_select', undefined, { settings: {}, values: { view: 'month' } });
   const monthView = await productionWidget(gladys, { language: 'fr' });
-  assert.deepEqual(buttonsOf(monthView).map((b) => b.label.en), ['Day', 'Month', 'Year', 'Previous']);
+  assert.deepEqual(buttonsOf(monthView).map((b) => b.label.en), ['View: Month', 'Previous', 'Next']);
 });
 
 test('the month view clamps navigation to the recorded months', async () => {
@@ -462,7 +468,7 @@ test('the month view clamps navigation to the recorded months', async () => {
 
   const previous = await productionWidget(gladys, { language: 'en' });
   assert.match(headingOf(previous).text.en, /3 kWh/, 'the previous month total');
-  assert.deepEqual(buttonsOf(previous).map((b) => b.label.en), ['Day', 'Next month', 'Year', 'Previous']);
+  assert.deepEqual(buttonsOf(previous).map((b) => b.label.en), ['View: Month', 'Previous', 'Next']);
 
   const blocked = await productionAction(gladys)('nav', undefined, { settings: {} });
   assert.match(blocked.en, /No recorded data before/, 'no older month was recorded');

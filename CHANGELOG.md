@@ -13,13 +13,14 @@ All notable changes to this integration are documented here.
   month) instead of a rolling 12-month comparison.
 - **Year view is now month by month** (one bar per recorded month of the
   selected year) instead of a 5-year comparison.
+- The three view tabs are replaced by one **View: Day / Month / Year** button
+  that opens a small form (Gladys allows only four buttons per widget).
 
 ### Added
 
-- **Forward navigation**: when the selected period is in the past, the
-  active tab becomes the "Next day / month / year" button. Together with the
-  "Previous" button this allows stepping both ways without exceeding the
-  four-button budget of a Gladys widget.
+- **Forward navigation**: a dedicated **Next** button sits to the right of
+  **Previous**, so you can step both ways at any position without exceeding
+  the four-button budget.
 - `huawei-sun2000-gladys:1.11.0` image.
 
 ## [1.10.0]

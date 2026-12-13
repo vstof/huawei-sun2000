@@ -188,8 +188,8 @@ widget dont les boutons changent la vue affichée.
 
 ### « Huawei SUN2000 — Production » — un widget, trois vues
 
-Trois boutons-onglets changent la période affichée (l'onglet actif est
-surligné, en couleur). Chaque période est tracée à la granularité plus fine :
+Le bouton **Vue : Jour / Mois / Année** ouvre un petit formulaire pour choisir
+la période affichée. Chaque période est tracée à la granularité plus fine :
 
 - **Jour** : la production du jour sélectionné **heure par heure**
   (24 barres) ;
@@ -204,14 +204,12 @@ le titre du graphique : la carte garde toute sa place pour le graphique.
 Les jours et mois jamais relevés par l'intégration sont absents des barres —
 aucune valeur n'est inventée.
 
-Le bouton **Précédent** recule d'une période. Une fois dans le passé,
-**l'onglet actif devient le bouton Suivant** (une flèche à droite, « Jour
-suivant » / « Mois suivant » / « Année suivante ») : un appui avance d'une
-période, tout en gardant seulement quatre boutons pour Gladys. Cliquer un
-autre onglet change de vue et revient à la période courante. La navigation
-s'arrête à la première période enregistrée (message explicite au-delà) et ne
-peut pas dépasser la période courante ; après un redémarrage du module, la
-vue revient à la période courante.
+**Précédent** et **Suivant** sont côte à côte (Suivant à droite de Précédent) :
+chacun recule ou avance d'une période, quelle que soit la position courante.
+Choisir une vue dans le formulaire revient à la période courante. La
+navigation s'arrête à la première période enregistrée (message explicite
+au-delà) et ne peut pas dépasser la période courante ; après un redémarrage
+du module, la vue revient à la période courante.
 
 ### « Huawei SUN2000 — Lignes PV » — production par rangée
 

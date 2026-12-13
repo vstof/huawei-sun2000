@@ -1,7 +1,8 @@
 // -----------------------------------------------------------------------------
-// The production widget: one widget, three views (Day / Month / Year) switched
-// by tab-like buttons, because Gladys has no tabs inside a widget and only one
-// focal chart per content. Each view is a PERIOD, charted at the finer grain:
+// The production widget: one widget, three views (Day / Month / Year) chosen
+// with a "View" picker button, because Gladys has no tabs inside a widget,
+// only one focal chart per content and at most 4 buttons per card. Each view
+// is a PERIOD, charted at the finer grain:
 //
 //   - Day:   the selected day, hour by hour (24 bars).
 //   - Month: the selected month, day by day (one bar per observed day).
@@ -10,11 +11,10 @@
 // The period and its total share ONE big heading instead of a small value tile
 // plus a chart title: same information, less vertical space in the card.
 //
-// Navigation is in-memory (back to the current period after a restart). Gladys
-// allows 4 buttons per content: 3 view tabs + one step-back button. When the
-// selected period is in the past, the ACTIVE tab becomes the "Next" button, so
-// stepping forward needs no fifth button; clicking another tab switches view
-// and returns to the current period.
+// Navigation is in-memory (back to the current period after a restart). The
+// three controls are one "View: <period>" button (a form picks Day/Month/Year)
+// and two dedicated buttons, Previous then Next, side by side. Choosing any
+// view returns to that view's current period.
 // -----------------------------------------------------------------------------
 
 import { monthLabelLong, dayLabel, round, dailySeries } from './shared.js';
@@ -38,19 +38,6 @@ const VIEW_TABS = {
   day: { en: 'Day', fr: 'Jour' },
   month: { en: 'Month', fr: 'Mois' },
   year: { en: 'Year', fr: 'Année' },
-};
-
-const VIEW_ICONS = {
-  day: 'sunrise',
-  month: 'calendar',
-  year: 'bar-chart-2',
-};
-
-// The active tab doubles as the forward button while browsing the past.
-const NEXT_LABELS = {
-  day: { en: 'Next day', fr: 'Jour suivant' },
-  month: { en: 'Next month', fr: 'Mois suivant' },
-  year: { en: 'Next year', fr: 'Année suivante' },
 };
 
 const PERIOD_NAMES = {
@@ -106,26 +93,64 @@ async function clampOffset(view, offset) {
   return Math.min(0, Math.max(min, offset));
 }
 
-/** One-step label of the current view, in both languages. */
-function viewButtons(currentView, inPast) {
-  // Each button carries its OWN action key: the core drops buttons sharing
-  // an action key within one content ("duplicate action key").
-  return VIEWS.map((view) => {
-    const active = view === currentView;
-    const forward = active && inPast;
-    return {
+/**
+ * The three controls: one view picker (a select form) and the two navigation
+ * buttons, Previous immediately followed by Next. Three buttons fit the
+ * four-button budget with room to spare; each action key is unique.
+ */
+function controlButtons() {
+  return [
+    {
       type: 'button',
-      label: forward ? NEXT_LABELS[view] : VIEW_TABS[view],
-      icon: forward ? 'chevron-right' : VIEW_ICONS[view],
-      style: active ? 'primary' : 'secondary',
-      action: { key: forward ? 'nav_next' : `view_${view}` },
-    };
-  });
+      label: {
+        en: `View: ${VIEW_TABS[productionView].en}`,
+        fr: `Vue : ${VIEW_TABS[productionView].fr}`,
+      },
+      icon: 'layers',
+      style: 'primary',
+      action: {
+        key: 'view_select',
+        fields: [
+          {
+            key: 'view',
+            type: 'select',
+            label: { en: 'View', fr: 'Vue' },
+            options: VIEWS.map((view) => ({ value: view, label: VIEW_TABS[view] })),
+            display: 'dropdown',
+            required: true,
+            default: productionView,
+          },
+        ],
+      },
+    },
+    {
+      type: 'button',
+      label: { en: 'Previous', fr: 'Précédent' },
+      icon: 'chevron-left',
+      action: { key: 'nav' },
+    },
+    {
+      type: 'button',
+      label: { en: 'Next', fr: 'Suivant' },
+      icon: 'chevron-right',
+      action: { key: 'nav_next' },
+    },
+  ];
 }
 
-export async function handleProductionAction(actionKey) {
-  const requestedView = actionKey.startsWith('view_') ? actionKey.slice('view_'.length) : null;
-  if (requestedView !== null && VIEWS.includes(requestedView)) {
+export async function handleProductionAction(actionKey, values) {
+  // The picker relays the chosen view in `values`; the legacy view_<view>
+  // keys stay accepted for callers that already know the view.
+  let requestedView = null;
+  if (actionKey === 'view_select') {
+    requestedView = values?.view;
+    if (!VIEWS.includes(requestedView)) {
+      return { en: 'Choose a view', fr: 'Choisissez une vue' };
+    }
+  } else if (actionKey.startsWith('view_')) {
+    requestedView = actionKey.slice('view_'.length);
+  }
+  if (VIEWS.includes(requestedView)) {
     productionView = requestedView;
     periodOffset.set(offsetKey(productionView), 0);
     return finishAction('view');
@@ -201,7 +226,6 @@ export async function productionWidget(gladys, { language = 'en' } = {}) {
   const view = productionView;
   const offset = await clampOffset(view, offsetOf(view));
   periodOffset.set(offsetKey(view), offset);
-  const inPast = offset < 0;
   const components = [];
 
   let period;
@@ -274,17 +298,8 @@ export async function productionWidget(gladys, { language = 'en' } = {}) {
     components.push({ type: 'text', variant: 'caption', text: caption });
   }
 
-  // Tab-like buttons (unique action keys) + one step back. While browsing
-  // the past, the active tab steps forward instead of resetting the period.
-  components.push(
-    ...viewButtons(view, inPast),
-    {
-      type: 'button',
-      label: { en: 'Previous', fr: 'Précédent' },
-      icon: 'chevron-left',
-      action: { key: 'nav' },
-    },
-  );
+  // One view picker, then Previous immediately followed by Next.
+  components.push(...controlButtons());
 
   return { ttl_seconds: 60, components };
 }
