@@ -117,7 +117,7 @@ Without Node (a Raspberry Pi for instance), with `jq` (`sudo apt install jq`):
 ```bash
 git clone <this-repo> huawei-sun2000 && cd huawei-sun2000
 docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-integration.json)" \
-  -t huawei-sun2000-gladys:1.10.0 .
+  -t huawei-sun2000-gladys:1.11.0 .
 ```
 
 > The `build:image` script adds the `io.gladysassistant.manifest` label: this
@@ -128,7 +128,7 @@ docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-int
 
 1. Go to **Integrations** → the **"Install an integration"** button (GitHub).
 2. Unfold the **Developer mode** link.
-3. Paste the image name: `huawei-sun2000-gladys:1.10.0`
+3. Paste the image name: `huawei-sun2000-gladys:1.11.0`
    (the manifest is read automatically from the image labels).
 4. Click **Install**.
 
@@ -176,8 +176,9 @@ production lives in a single widget whose buttons switch the displayed view.
 
 - **Producing now**: a live tile bound to the "AC power" feature — it
   animates at every poll.
-- **Gauge**: the instant power against the inverter's rated power (read on
-  the "Test the connection" action).
+- **Line 1 / 2 today**: one tile with the daily production of each PV line
+  (line 1 / line 2), estimated from the measured power (U x I), replacing
+  the old rated-power gauge. An unobserved line reads "—".
 - **Today** (daily yield) and **Total yield** (the inverter's lifetime
   index): live tiles, animated with every read.
 - **Efficiency** and **Grid voltage** (present only while the registers
@@ -194,21 +195,27 @@ production lives in a single widget whose buttons switch the displayed view.
 
 ### "Huawei SUN2000 — Production" — one widget, three views
 
-Three tab-like buttons switch the chart on display (the active tab is
-highlighted):
+Three tab-like buttons switch the period on display (the active tab is
+highlighted). Each period is charted at the finer grain:
 
-- **Day**: the selected day's production **hour by hour** (24 bars), with
-  its day total;
-- **Month**: the **last 12 months** as bars (one per month, even those
-  without production, shown as 0), with their total;
-- **Year**: the **last 5 years** as bars (one per year, annual total), to
-  compare several years side by side.
+- **Day**: the selected day's production **hour by hour** (24 bars);
+- **Month**: the selected month's production **day by day** (one bar per
+  recorded day);
+- **Year**: the selected year's production **month by month** (one bar per
+  recorded month).
 
-The chart title shows the displayed period (day, month or year), like the
-date field of the native "Energy Consumption" widget. A **Previous** button
-steps back one period (day / month / year of the active view); clicking the
-active tab again returns to the current period. Navigation stops at the
-first recorded period (an explicit message beyond); after a module restart
+A single large heading shows the displayed period **together with its
+total** (e.g. "March 2026 · 145.2 kWh"). It replaces the small value tile and
+the chart title, so the card keeps all its space for the chart. Days and
+months the integration never read are absent from the bars: no value is
+invented.
+
+The **Previous** button steps back one period. Once you are in the past,
+the **active tab becomes the Next button** (a right chevron, "Next day" /
+"Next month" / "Next year"): one tap steps forward, while Gladys still sees
+only four buttons. Clicking another tab switches view and returns to the
+current period. Navigation stops at the first recorded period (an explicit
+message beyond) and cannot go past the current one; after a module restart
 the view comes back to the current period.
 
 ### "Huawei SUN2000 — PV lines" — production per row

@@ -1,17 +1,36 @@
 // -----------------------------------------------------------------------------
 // The production widget: one widget, three views (Day / Month / Year) switched
 // by tab-like buttons, because Gladys has no tabs inside a widget and only one
-// focal chart per content.
+// focal chart per content. Each view is a PERIOD, charted at the finer grain:
 //
 //   - Day:   the selected day, hour by hour (24 bars).
-//   - Month: a rolling window of the last 12 months (one bar per month, even
-//            the months with no production), shifted with the Previous button.
-//   - Year:  a multi-year comparison (one bar per year), shifted the same way.
+//   - Month: the selected month, day by day (one bar per observed day).
+//   - Year:  the selected year, month by month (one bar per observed month).
+//
+// The period and its total share ONE big heading instead of a small value tile
+// plus a chart title: same information, less vertical space in the card.
+//
+// Navigation is in-memory (back to the current period after a restart). Gladys
+// allows 4 buttons per content: 3 view tabs + one step-back button. When the
+// selected period is in the past, the ACTIVE tab becomes the "Next" button, so
+// stepping forward needs no fifth button; clicking another tab switches view
+// and returns to the current period.
 // -----------------------------------------------------------------------------
 
-import { W, monthLabelLong, dayLabel, round } from './shared.js';
-import { WIDGET_KEYS } from './shared.js';
-import { dayTotal, hourlyFor, monthTotal, yearTotal, dataBounds, addDays, addMonths, dayDiff, localDate } from '../stats.js';
+import { monthLabelLong, dayLabel, round, dailySeries } from './shared.js';
+import {
+  dayTotal,
+  hourlyFor,
+  monthTotal,
+  yearTotal,
+  daysOfMonth,
+  monthsOfYear,
+  dataBounds,
+  addDays,
+  addMonths,
+  dayDiff,
+  localDate,
+} from '../stats.js';
 
 const VIEWS = ['day', 'month', 'year'];
 
@@ -21,45 +40,42 @@ const VIEW_TABS = {
   year: { en: 'Year', fr: 'Année' },
 };
 
+const VIEW_ICONS = {
+  day: 'sunrise',
+  month: 'calendar',
+  year: 'bar-chart-2',
+};
+
+// The active tab doubles as the forward button while browsing the past.
+const NEXT_LABELS = {
+  day: { en: 'Next day', fr: 'Jour suivant' },
+  month: { en: 'Next month', fr: 'Mois suivant' },
+  year: { en: 'Next year', fr: 'Année suivante' },
+};
+
+const PERIOD_NAMES = {
+  day: { en: 'day', fr: 'jour' },
+  month: { en: 'month', fr: 'mois' },
+  year: { en: 'year', fr: 'année' },
+};
+
+const PREVIOUS_TOASTS = {
+  day: { en: 'Showing the previous day', fr: 'Jour précédent affiché' },
+  month: { en: 'Showing the previous month', fr: 'Mois précédent affiché' },
+  year: { en: 'Showing the previous year', fr: 'Année précédente affichée' },
+};
+
+const NEXT_TOASTS = {
+  day: { en: 'Showing the next day', fr: 'Jour suivant affiché' },
+  month: { en: 'Showing the next month', fr: 'Mois suivant affiché' },
+  year: { en: 'Showing the next year', fr: 'Année suivante affichée' },
+};
+
 let productionView = 'day';
 const periodOffset = new Map();
 
 const offsetKey = (view) => `production:${view}`;
 const offsetOf = (view) => periodOffset.get(offsetKey(view)) ?? 0;
-
-/**
- * Clamp a period offset (<= 0) to the data actually recorded.
- * @param {string} view 'day' | 'month' | 'year'
- * @param {number} offset requested (<= 0)
- */
-async function clampOffset(view, offset) {
-  const bounds = await dataBounds();
-  const today = localDate();
-  const now = new Date();
-  const currentYear = now.getFullYear();
-  if (view === 'day') {
-    const min = bounds.firstDay ? -dayDiff(bounds.firstDay, today) : 0;
-    return Math.min(0, Math.max(min, offset));
-  }
-  if (view === 'month') {
-    // Window of 12 months ending at currentMonth + offset: the oldest month
-    // in the window must not predate the first recorded month.
-    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const endMonth = addMonths(currentMonth, offset);
-    const startMonth = addMonths(endMonth, -11);
-    let minOffset = 0;
-    if (bounds.firstMonth) {
-      // smallest offset such that startMonth >= firstMonth
-      // startMonth = addMonths(currentMonth, offset-11) >= firstMonth
-      minOffset = monthDiff(bounds.firstMonth, currentMonth) - 11;
-      if (minOffset > 0) minOffset = 0;
-    }
-    return Math.min(0, Math.max(minOffset, offset));
-  }
-  // Year view: window of 5 years ending at currentYear + offset.
-  const minOffset = bounds.firstYear ? Number(bounds.firstYear) - currentYear + 4 : 0;
-  return Math.min(0, Math.max(minOffset > 0 ? 0 : minOffset, offset));
-}
 
 /** Whole months between two YYYY-MM keys (b - a). */
 function monthDiff(a, b) {
@@ -68,17 +84,43 @@ function monthDiff(a, b) {
   return by * 12 + bm - (ay * 12 + am);
 }
 
-function viewButtons(currentView) {
+/**
+ * Clamp a period offset to [oldest recorded period, current period].
+ * @param {string} view 'day' | 'month' | 'year'
+ * @param {number} offset requested (<= 0)
+ */
+async function clampOffset(view, offset) {
+  const bounds = await dataBounds();
+  const now = new Date();
+  const today = localDate();
+  let min = 0;
+  if (view === 'day') {
+    min = bounds.firstDay ? -dayDiff(bounds.firstDay, today) : 0;
+  } else if (view === 'month') {
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    min = bounds.firstMonth ? -monthDiff(bounds.firstMonth, currentMonth) : 0;
+  } else {
+    min = bounds.firstYear ? Number(bounds.firstYear) - now.getFullYear() : 0;
+  }
+  if (min > 0) min = 0;
+  return Math.min(0, Math.max(min, offset));
+}
+
+/** One-step label of the current view, in both languages. */
+function viewButtons(currentView, inPast) {
   // Each button carries its OWN action key: the core drops buttons sharing
-  // an action key within one content ("duplicate action key") — that is what
-  // made the tab row vanish.
-  return VIEWS.map((view) => ({
-    type: 'button',
-    label: VIEW_TABS[view],
-    icon: view === 'day' ? 'sunrise' : view === 'month' ? 'calendar' : 'bar-chart-2',
-    style: view === currentView ? 'primary' : 'secondary',
-    action: { key: `view_${view}` },
-  }));
+  // an action key within one content ("duplicate action key").
+  return VIEWS.map((view) => {
+    const active = view === currentView;
+    const forward = active && inPast;
+    return {
+      type: 'button',
+      label: forward ? NEXT_LABELS[view] : VIEW_TABS[view],
+      icon: forward ? 'chevron-right' : VIEW_ICONS[view],
+      style: active ? 'primary' : 'secondary',
+      action: { key: forward ? 'nav_next' : `view_${view}` },
+    };
+  });
 }
 
 export async function handleProductionAction(actionKey) {
@@ -88,12 +130,15 @@ export async function handleProductionAction(actionKey) {
     periodOffset.set(offsetKey(productionView), 0);
     return finishAction('view');
   }
-  // 'nav': one period back in the current view.
-  const requested = offsetOf(productionView) - 1;
+  const forward = actionKey === 'nav_next';
+  const requested = offsetOf(productionView) + (forward ? 1 : -1);
   const clamped = await clampOffset(productionView, requested);
   const blocked = clamped !== requested;
   periodOffset.set(offsetKey(productionView), clamped);
-  return finishAction(blocked ? 'blocked' : 'nav');
+  if (forward && blocked) {
+    return finishAction('current');
+  }
+  return finishAction(blocked ? 'blocked' : forward ? 'next' : 'previous');
 }
 
 function finishAction(kind) {
@@ -102,16 +147,15 @@ function finishAction(kind) {
   } catch {
     // fire-and-forget
   }
-  const viewLabels = {
-    day: { en: 'day', fr: 'jour' },
-    month: { en: 'month', fr: 'mois' },
-    year: { en: 'year', fr: 'année' },
-  }[productionView];
+  const viewLabels = PERIOD_NAMES[productionView];
   if (kind === 'view') {
     return {
       en: `Showing the ${viewLabels.en} view`,
       fr: `Vue ${viewLabels.fr} affichée`,
     };
+  }
+  if (kind === 'current') {
+    return { en: 'Already showing the current period', fr: 'Période courante déjà affichée' };
   }
   if (kind === 'blocked') {
     return {
@@ -119,10 +163,10 @@ function finishAction(kind) {
       fr: 'Pas de données enregistrées avant cette période',
     };
   }
-  return {
-    en: `Showing the previous ${viewLabels.en}`,
-    fr: `${viewLabels.fr.charAt(0).toUpperCase()}${viewLabels.fr.slice(1)} précédent affiché`,
-  };
+  if (kind === 'next') {
+    return NEXT_TOASTS[productionView];
+  }
+  return PREVIOUS_TOASTS[productionView];
 }
 
 let globalRefresh = null;
@@ -131,121 +175,109 @@ export function setProductionRefresh(fn) {
   globalRefresh = fn;
 }
 
+/** Short number for the heading: at most one decimal, French uses a comma. */
+function formatKwh(value, language) {
+  const text = String(round(value, 1));
+  return language === 'fr' ? text.replace('.', ',') : text;
+}
+
+/**
+ * The single prominent line: period + total of that period. Replaces the old
+ * value tile and chart title (both described the same thing in small text).
+ */
+function periodHeading(period, total) {
+  const make = (language) => {
+    const value = total === null
+      ? language === 'fr'
+        ? 'sans données'
+        : 'no data'
+      : `${formatKwh(total, language)} kWh`;
+    return `${period[language] ?? period.en} · ${value}`;
+  };
+  return { en: make('en'), fr: make('fr') };
+}
+
 export async function productionWidget(gladys, { language = 'en' } = {}) {
   const view = productionView;
   const offset = await clampOffset(view, offsetOf(view));
   periodOffset.set(offsetKey(view), offset);
+  const inPast = offset < 0;
   const components = [];
 
+  let period;
+  let seriesName;
+  let points = [];
+  let total = null;
+  let caption = null;
+
   if (view === 'day') {
-    const today = localDate();
-    const date = addDays(today, offset);
-    const [total, hourly] = await Promise.all([dayTotal(date), hourlyFor(date)]);
-    if (total !== null) {
-      components.push({
-        type: 'value',
-        value: round(total),
-        unit: 'kWh',
-        label: { en: 'Day total', fr: 'Total du jour' },
-        icon: 'sun',
-        color: W.SUCCESS,
-      });
-    }
+    const date = addDays(localDate(), offset);
+    period = { en: dayLabel(date, 'en'), fr: dayLabel(date, 'fr') };
+    seriesName = { en: 'Hourly production', fr: 'Production horaire' };
+    const [dayTotalValue, hourly] = await Promise.all([dayTotal(date), hourlyFor(date)]);
+    total = dayTotalValue;
     if (hourly) {
-      components.push({
-        type: 'chart',
-        chart_type: 'bar',
-        title: { en: dayLabel(date, 'en'), fr: dayLabel(date, 'fr') },
-        unit: 'kWh',
-        series: [
-          {
-            name: { en: 'Hourly production', fr: 'Production horaire' },
-            points: hourly.map((kwh, hour) => ({
-              t: `${date}T${String(hour).padStart(2, '0')}:00:00`,
-              v: round(kwh),
-            })),
-          },
-        ],
-      });
+      points = hourly.map((kwh, hour) => ({
+        t: `${date}T${String(hour).padStart(2, '0')}:00:00`,
+        v: round(kwh),
+      }));
     } else {
-      components.push({
-        type: 'text',
-        variant: 'caption',
-        text: {
-          en: `No hourly detail for ${dayLabel(date, 'en')}.`,
-          fr: `Pas de détail horaire pour le ${dayLabel(date, 'fr')}.`,
-        },
-      });
+      caption = {
+        en: `No hourly detail for ${dayLabel(date, 'en')}.`,
+        fr: `Pas de détail horaire pour le ${dayLabel(date, 'fr')}.`,
+      };
     }
   } else if (view === 'month') {
-    // Shift the rolling window by the offset (negative = older).
-    const shifted = [];
+    // One bar per observed day of the selected month (honest gaps: days the
+    // integration never read are absent, never invented as zero).
     const now = new Date();
     const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const endMonth = addMonths(currentMonth, offset);
-    for (let i = -11; i <= 0; i += 1) {
-      const m = addMonths(endMonth, i);
-      const kwh = (await monthTotal(m)) ?? 0;
-      shifted.push({ month: m, kwh });
+    const month = addMonths(currentMonth, offset);
+    period = { en: monthLabelLong(month, 'en'), fr: monthLabelLong(month, 'fr') };
+    seriesName = { en: 'Daily production', fr: 'Production quotidienne' };
+    const [monthTotalValue, days] = await Promise.all([monthTotal(month), daysOfMonth(month)]);
+    total = monthTotalValue;
+    points = dailySeries(days, seriesName).points;
+    if (days.length === 0) {
+      caption = {
+        en: `No recorded day for ${monthLabelLong(month, 'en')}.`,
+        fr: `Aucun jour enregistré pour ${monthLabelLong(month, 'fr')}.`,
+      };
     }
-    const total = shifted.reduce((sum, x) => sum + x.kwh, 0);
-    components.push({
-      type: 'value',
-      value: round(total),
-      unit: 'kWh',
-      label: { en: '12-month total', fr: 'Total 12 mois' },
-      icon: 'calendar',
-      color: W.SUCCESS,
-    });
-    components.push({
-      type: 'chart',
-      chart_type: 'bar',
-      title: { en: `12 months to ${monthLabelLong(endMonth, 'en')}`, fr: `12 mois jusqu'à ${monthLabelLong(endMonth, 'fr')}` },
-      unit: 'kWh',
-      series: [
-        {
-          name: { en: 'Monthly production', fr: 'Production mensuelle' },
-          points: shifted.map((x) => ({ t: `${x.month}-01`, v: round(x.kwh) })),
-        },
-      ],
-    });
   } else {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const endYear = currentYear + offset;
-    const shifted = [];
-    for (let i = -4; i <= 0; i += 1) {
-      const y = String(endYear + i);
-      const kwh = (await yearTotal(y)) ?? 0;
-      shifted.push({ year: y, kwh });
+    // One bar per observed month of the selected year.
+    const currentYear = String(new Date().getFullYear());
+    const year = String(Number(currentYear) + offset);
+    period = { en: year, fr: year };
+    seriesName = { en: 'Monthly production', fr: 'Production mensuelle' };
+    const [yearTotalValue, months] = await Promise.all([yearTotal(year), monthsOfYear(year)]);
+    total = yearTotalValue;
+    points = months.map((entry) => ({ t: entry.month, v: round(entry.kwh) }));
+    if (months.length === 0) {
+      caption = {
+        en: `No recorded month for ${year}.`,
+        fr: `Aucun mois enregistré pour ${year}.`,
+      };
     }
-    const total = shifted.reduce((sum, x) => sum + x.kwh, 0);
-    components.push({
-      type: 'value',
-      value: round(total),
-      unit: 'kWh',
-      label: { en: '5-year total', fr: 'Total 5 ans' },
-      icon: 'calendar',
-      color: W.SUCCESS,
-    });
-    components.push({
-      type: 'chart',
-      chart_type: 'bar',
-      title: { en: `5 years to ${endYear}`, fr: `5 ans jusqu'à ${endYear}` },
-      unit: 'kWh',
-      series: [
-        {
-          name: { en: 'Annual production', fr: 'Production annuelle' },
-          points: shifted.map((x) => ({ t: `${x.year}-01-01`, v: round(x.kwh) })),
-        },
-      ],
-    });
   }
 
-  // Tab-like buttons (switch view = also "back to the current period"), then
-  // one step back in the current view. Gladys allows 4 buttons per content.
+  components.push({ type: 'text', variant: 'heading', text: periodHeading(period, total) });
+  if (points.length > 0) {
+    components.push({
+      type: 'chart',
+      chart_type: 'bar',
+      unit: 'kWh',
+      series: [{ name: seriesName, points }],
+    });
+  }
+  if (caption) {
+    components.push({ type: 'text', variant: 'caption', text: caption });
+  }
+
+  // Tab-like buttons (unique action keys) + one step back. While browsing
+  // the past, the active tab steps forward instead of resetting the period.
   components.push(
-    ...viewButtons(view),
+    ...viewButtons(view, inPast),
     {
       type: 'button',
       label: { en: 'Previous', fr: 'Précédent' },

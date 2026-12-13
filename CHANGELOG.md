@@ -2,6 +2,26 @@
 
 All notable changes to this integration are documented here.
 
+## [1.11.0]
+
+### Changed
+
+- **Production widget: the period and its total now share one big heading**
+  (e.g. "March 2026 · 145.2 kWh"), replacing the separate value tile and
+  chart title — less wasted space in the card.
+- **Month view is now day by day** (one bar per recorded day of the selected
+  month) instead of a rolling 12-month comparison.
+- **Year view is now month by month** (one bar per recorded month of the
+  selected year) instead of a 5-year comparison.
+
+### Added
+
+- **Forward navigation**: when the selected period is in the past, the
+  active tab becomes the "Next day / month / year" button. Together with the
+  "Previous" button this allows stepping both ways without exceeding the
+  four-button budget of a Gladys widget.
+- `huawei-sun2000-gladys:1.11.0` image.
+
 ## [1.10.0]
 
 ### Added

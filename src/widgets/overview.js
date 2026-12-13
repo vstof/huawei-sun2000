@@ -3,12 +3,15 @@
 // -----------------------------------------------------------------------------
 
 import { W, statusText, GRID_EXCHANGE_TEXT, STATUS_COLORS, dailySeries, round, pick } from './shared.js';
-import { snapshot as statsSnapshot } from '../stats.js';
+import { snapshot as statsSnapshot, stringsOfDay, localDate } from '../stats.js';
 import { getLiveSnapshot, featureExternalId } from '../devices/inverter.js';
 
 export async function overviewWidget(gladys, { language = 'en' } = {}) {
   const stats = await statsSnapshot();
   const live = getLiveSnapshot();
+  // The inverter has no per-line energy register: the poller integrates the
+  // measured U x I power into a daily estimate per row (see stats.js).
+  const lineTotals = await stringsOfDay(localDate());
   const components = [];
 
   if (live) {
@@ -21,16 +24,24 @@ export async function overviewWidget(gladys, { language = 'en' } = {}) {
       icon: 'sun',
       color: W.WARNING,
     });
-    const rated = live.ratedPower && live.ratedPower > 0 ? live.ratedPower : 10000;
-    components.push({
-      type: 'gauge',
-      value: Math.max(0, live.acPower ?? 0),
-      min: 0,
-      max: rated,
-      unit: 'W',
-      label: { en: 'vs rated power', fr: 'vs puissance nominale' },
-      color: W.PRIMARY,
+    // Daily production of both PV lines, in the single tile that replaces
+    // the rated-power gauge. No device feature exists for an estimated
+    // per-line energy, so it is a plain value tile. An unobserved line reads
+    // "—" rather than a fabricated 0.
+    const lineValues = [1, 2].map((row) => {
+      const kwh = lineTotals?.[String(row)];
+      return Number.isFinite(kwh) ? String(round(kwh, 1)) : '\u2014';
     });
+    if (lineValues.some((value) => value !== '\u2014')) {
+      components.push({
+        type: 'value',
+        value: lineValues.join(' / '),
+        unit: 'kWh',
+        label: { en: 'Line 1 / 2 today', fr: 'Ligne 1 / 2 aujourd\u2019hui' },
+        icon: 'sun',
+        color: W.PRIMARY,
+      });
+    }
     // Energy counters as live tiles: published at every poll, they animate
     // through the real-time path without waiting for the widget TTL.
     components.push({

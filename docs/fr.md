@@ -117,7 +117,7 @@ Sans Node (Raspberry Pi par exemple), avec `jq` (`sudo apt install jq`) :
 ```bash
 git clone <ce-dépôt> huawei-sun2000 && cd huawei-sun2000
 docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-integration.json)" \
-  -t huawei-sun2000-gladys:1.10.0 .
+  -t huawei-sun2000-gladys:1.11.0 .
 ```
 
 > Le script `build:image` ajoute l'étiquette `io.gladysassistant.manifest` :
@@ -128,7 +128,7 @@ docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-int
 
 1. Allez dans **Intégrations** → bouton **« Installer une intégration »** (GitHub).
 2. Dépliez le lien **Mode développeur**.
-3. Collez le nom d'image : `huawei-sun2000-gladys:1.10.0`
+3. Collez le nom d'image : `huawei-sun2000-gladys:1.11.0`
    (le manifeste est lu automatiquement dans les étiquettes de l'image).
 4. Cliquez sur **Installer**.
 
@@ -168,8 +168,10 @@ widget dont les boutons changent la vue affichée.
 
 - **Production actuelle** : tuile vivante reliée à la mesure « Puissance
   produite (AC) » — elle s'anime à chaque rafraîchissement du poll.
-- **Jauge** : puissance instantanée rapportée à la puissance nominale de
-  l'onduleur (lue lors du « Test de la connexion »).
+- **Ligne 1 / 2 aujourd'hui** : une tuile avec la production du jour de
+  chaque ligne PV (ligne 1 / ligne 2), estimée à partir de la puissance
+  mesurée (U x I), en remplacement de l'ancienne jauge de puissance nominale.
+  Une ligne non relevée affiche « — ».
 - **Aujourd'hui** (production du jour) et **Production totale** (index de
   vie de l'onduleur) : tuiles vivantes, animées avec les relevés.
 - **Rendement** et **Tension réseau** (présents seulement quand les
@@ -186,23 +188,30 @@ widget dont les boutons changent la vue affichée.
 
 ### « Huawei SUN2000 — Production » — un widget, trois vues
 
-Trois boutons-onglets changent le graphique affiché (l'onglet actif est
-surligné, en couleur) :
+Trois boutons-onglets changent la période affichée (l'onglet actif est
+surligné, en couleur). Chaque période est tracée à la granularité plus fine :
 
 - **Jour** : la production du jour sélectionné **heure par heure**
-  (24 barres), avec son total du jour ;
-- **Mois** : les **12 derniers mois** en barres (un par mois, même ceux
-  sans production, affichés à 0), avec leur total ;
-- **Année** : les **5 dernières années** en barres (un par année, total
-  annuel), pour comparer plusieurs années côte à côte.
+  (24 barres) ;
+- **Mois** : la production du mois sélectionné **jour par jour** (une barre
+  par jour enregistré) ;
+- **Année** : la production de l'année sélectionnée **mois par mois** (une
+  barre par mois enregistré).
 
-Le titre du graphique indique la période affichée (jour, mois ou année),
-comme le sélecteur de date du widget natif « Consommation d'énergie ».
-Un bouton **Précédent** recule d'une période (jour / mois / année selon la
-vue active) ; recliquer l'onglet actif revient à la période courante. La
-navigation s'arrête à la première période enregistrée (message explicite
-au-delà) ; après un redémarrage du module, la vue revient à la période
-courante.
+Un seul grand titre affiche la période affichée **avec son total** (par
+exemple « mars 2026 · 145,2 kWh »). Il remplace la petite tuile de valeur et
+le titre du graphique : la carte garde toute sa place pour le graphique.
+Les jours et mois jamais relevés par l'intégration sont absents des barres —
+aucune valeur n'est inventée.
+
+Le bouton **Précédent** recule d'une période. Une fois dans le passé,
+**l'onglet actif devient le bouton Suivant** (une flèche à droite, « Jour
+suivant » / « Mois suivant » / « Année suivante ») : un appui avance d'une
+période, tout en gardant seulement quatre boutons pour Gladys. Cliquer un
+autre onglet change de vue et revient à la période courante. La navigation
+s'arrête à la première période enregistrée (message explicite au-delà) et ne
+peut pas dépasser la période courante ; après un redémarrage du module, la
+vue revient à la période courante.
 
 ### « Huawei SUN2000 — Lignes PV » — production par rangée
 

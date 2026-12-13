@@ -21,6 +21,7 @@ import {
 } from '../src/devices/inverter.js';
 import {
   addDays,
+  addMonths,
   recordDaily,
   recordStrings,
   resetStats,
@@ -156,6 +157,7 @@ test('the overview widget fits the Gladys content budget', async () => {
   const gladys = createFakeGladys();
   await tempStats();
   await seedLive(gladys);
+  await recordStrings(today(), { 1: 9000, 2: 7600 }, 3600000, 12);
 
   const content = await overviewWidget(gladys, { language: 'fr' });
 
@@ -168,19 +170,32 @@ test('the overview widget fits the Gladys content budget', async () => {
   assert.ok(content.components.filter((c) => c.type === 'button').length <= 4, 'at most 4 buttons');
 });
 
-test('the overview widget binds a live tile to the AC power feature', async () => {
+test('the overview widget shows both daily line totals in the tile replacing the gauge', async () => {
   const gladys = createFakeGladys();
   await tempStats();
   await seedLive(gladys);
+  await recordStrings(today(), { 1: 9000, 2: 7600 }, 3600000, 12); // 9 + 7.6 kWh
 
   const content = await overviewWidget(gladys, { language: 'en' });
 
   const live = content.components.find((c) => c.type === 'value' && c.device_feature);
   assert.equal(live.device_feature, ids(gladys).feature('power_ac'), 'the live tile follows the poll');
-  const gauge = content.components.find((c) => c.type === 'gauge');
-  assert.ok(gauge, 'a gauge compares the production to the rated power');
-  assert.equal(gauge.max, 5000, 'the rated power of the device block');
-  assert.equal(gauge.value, 1950);
+  assert.ok(!content.components.some((c) => c.type === 'gauge'), 'the rated-power gauge is gone');
+  const lines = content.components.filter((c) => c.type === 'value' && c.unit === 'kWh' && !c.device_feature);
+  assert.equal(lines.length, 1, 'one tile for both lines');
+  assert.equal(lines[0].label.en, 'Line 1 / 2 today');
+  assert.equal(lines[0].value, '9 / 7.6', 'line 1 then line 2');
+});
+
+test('the overview widget does not invent a value for an unobserved line', async () => {
+  const gladys = createFakeGladys();
+  await tempStats();
+  await seedLive(gladys);
+  await recordStrings(today(), { 1: 9000 }, 3600000, 12);
+
+  const content = await overviewWidget(gladys, { language: 'en' });
+  const lines = content.components.filter((c) => c.type === 'value' && c.unit === 'kWh' && !c.device_feature);
+  assert.equal(lines[0].value, '9 / \u2014', 'line 2 has no reading');
 });
 
 test('the overview widget shows the energy counters, efficiency and grid voltage', async () => {
@@ -199,6 +214,7 @@ test('the overview widget shows the energy counters, efficiency and grid voltage
   assert.equal(efficiency.value, 97.8, 'register 32086 / 100');
   const grid = tiles.find((c) => c.unit === 'V');
   assert.equal(grid.value, 230, 'register 32066 / 10');
+  assert.ok(!content.components.some((c) => c.type === 'gauge'), 'no rated-power gauge');
   assert.ok(
     !content.components.some((c) => c.type === 'button'),
     'no on/off buttons: they cannot show the inverter state',
@@ -259,15 +275,18 @@ test('the overview widget populates from the poll alone (no test connection need
     };
   });
   await inverter.onPoll(gladys, config);
+  await recordStrings(today(), { 1: 9000, 2: 7600 }, 3600000, 12);
 
   const content = await overviewWidget(gladys, { language: 'en' });
 
   const live = content.components.find((c) => c.type === 'value' && c.device_feature);
   assert.equal(live.device_feature, ids(gladys).feature('power_ac'), 'the live tile follows the poll');
-  const gauge = content.components.find((c) => c.type === 'gauge');
-  assert.ok(gauge, 'a gauge even without the rated power');
-  assert.equal(gauge.max, 10000, 'the fallback rated power');
-  assert.equal(gauge.value, 1950);
+  assert.ok(!content.components.some((c) => c.type === 'gauge'), 'no gauge needs the identity read anymore');
+  assert.equal(
+    content.components.filter((c) => c.type === 'value' && c.unit === 'kWh' && !c.device_feature).length,
+    1,
+    'the tile with both line totals',
+  );
   const tiles = content.components.filter((c) => c.type === 'value');
   assert.ok(
     tiles.some((c) => c.device_feature === ids(gladys).feature('daily_yield')),
@@ -302,7 +321,10 @@ test('the poll books only true hourly deltas (no cumulative lump)', async () => 
 
 // --- Production widget (day / month / year views) ---------------------------------
 
-test('the production widget opens on the day view: hourly chart + total', async () => {
+const headingOf = (content) => content.components.find((c) => c.type === 'text' && c.variant === 'heading');
+const buttonsOf = (content) => content.components.filter((c) => c.type === 'button');
+
+test('the production widget opens on the day view: hourly chart + period heading', async () => {
   const gladys = createFakeGladys();
   await tempStats();
   const day = today();
@@ -313,11 +335,14 @@ test('the production widget opens on the day view: hourly chart + total', async 
   const content = await productionWidget(gladys, { language: 'en' });
 
   assert.ok(content.components.length <= 8);
-  assert.ok(content.components.filter((c) => c.type === 'button').length <= 4, 'at most 4 buttons');
-  const tile = content.components.find((c) => c.type === 'value');
-  assert.equal(tile.value, 2.5, 'the day total');
+  assert.ok(buttonsOf(content).length <= 4, 'at most 4 buttons');
+  // One big heading carries both the period and its total.
+  assert.match(headingOf(content).text.en, /2\.5 kWh/, 'the day total is in the big heading');
+  assert.match(headingOf(content).text.en, new RegExp(String(new Date().getFullYear())), 'the period is in it too');
+  assert.ok(!content.components.some((c) => c.type === 'value'), 'no redundant value tile');
   const chart = content.components.find((c) => c.type === 'chart');
   assert.equal(chart.chart_type, 'bar');
+  assert.equal(chart.title, undefined, 'the chart has no title: the heading already names the period');
   assert.equal(chart.series[0].points.length, 24, 'one bar per hour');
   assert.equal(chart.series[0].points[12].v, 1.2);
   assert.equal(chart.series[0].points[13].v, 0.8);
@@ -325,62 +350,63 @@ test('the production widget opens on the day view: hourly chart + total', async 
   assert.equal(chart.series[0].points.filter((point) => point.v > 0).length, 3, 'the observed hours');
 
   // Tab-like buttons: Day / Month / Year + Previous.
-  const buttons = content.components.filter((c) => c.type === 'button');
-  assert.deepEqual(buttons.map((button) => button.label.en), ['Day', 'Month', 'Year', 'Previous']);
-  assert.equal(buttons[0].style, 'primary', 'the active tab is highlighted');
+  assert.deepEqual(buttonsOf(content).map((button) => button.label.en), ['Day', 'Month', 'Year', 'Previous']);
+  assert.equal(buttonsOf(content)[0].style, 'primary', 'the active tab is highlighted');
+  assert.equal(buttonsOf(content)[0].action.key, 'view_day');
 });
 
-test('the production widget switches to the month view (rolling 12 months)', async () => {
+test('the production widget switches to the month view (one bar per day)', async () => {
   const gladys = createFakeGladys();
   await tempStats();
   registerWidgets(gladys);
-  // Seed several months of the running year.
-  await recordDaily(addDays(today(), -40), 3.0);
-  await recordDaily(addDays(today(), -10), 3.5);
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await recordDaily(`${month}-01`, 3.0);
+  await recordDaily(`${month}-02`, 4.5);
   await recordDaily(today(), 2.0);
 
   await productionAction(gladys)('view_month', undefined, { settings: {} });
   const content = await productionWidget(gladys, { language: 'fr' });
 
-  const tile = content.components.find((c) => c.type === 'value');
-  assert.ok(Number.isFinite(tile.value), 'the 12-month total');
   const chart = content.components.find((c) => c.type === 'chart');
-  assert.equal(chart.series.length, 1, 'one series of monthly bars');
-  assert.equal(chart.series[0].points.length, 12, 'twelve bars, even the months without data');
+  assert.equal(chart.series.length, 1, 'one series of daily bars');
+  assert.ok(chart.series[0].points.length >= 2, 'one bar per observed day of the month');
   assert.ok(
-    chart.series[0].points.every((point) => /^\d{4}-\d{2}$/.test(point.t.slice(0, 7))),
-    'each bar carries a month key',
+    chart.series[0].points.every((point) => point.t.startsWith(month)),
+    'each bar carries a day of the selected month',
   );
-  // At least one bar is zero (months without production are shown, not dropped).
-  assert.ok(chart.series[0].points.some((point) => point.v === 0), 'months without production show as 0');
-  assert.match(chart.title.fr, /12 mois/, 'the title names the rolling window');
+  assert.equal(chart.series[0].name.en, 'Daily production');
+  assert.equal(chart.title, undefined, 'no chart title, the period is in the heading');
+  assert.match(headingOf(content).text.fr, /\d+ kWh/, 'the month total is in the heading');
+  const sum = chart.series[0].points.reduce((total, point) => total + point.v, 0);
+  const shown = Number(headingOf(content).text.fr.match(/([\d,.]+) kWh/)[1].replace(',', '.'));
+  assert.ok(Math.abs(shown - sum) < 0.06, 'the heading total is the sum of the daily bars');
 });
 
-test('the production widget switches to the year view (multi-year)', async () => {
+test('the production widget switches to the year view (one bar per month)', async () => {
   const gladys = createFakeGladys();
   await tempStats();
   registerWidgets(gladys);
-  await recordDaily(addDays(today(), -400), 5.0);
-  await recordDaily(addDays(today(), -10), 3.5);
+  const year = String(new Date().getFullYear());
+  await recordDaily(`${year}-01-02`, 5.0);
+  await recordDaily(`${year}-02-02`, 3.5);
   await recordDaily(today(), 1.0);
 
   await productionAction(gladys)('view_year', undefined, { settings: {} });
   const content = await productionWidget(gladys, { language: 'en' });
 
   const chart = content.components.find((c) => c.type === 'chart');
-  assert.equal(chart.series.length, 1, 'one series of annual bars');
-  assert.equal(chart.series[0].points.length, 5, 'five years');
+  assert.equal(chart.series.length, 1, 'one series of monthly bars');
+  assert.ok(chart.series[0].points.length >= 2, 'one bar per observed month of the year');
   assert.ok(
-    chart.series[0].points.every((point) => point.t.endsWith('-01-01')),
-    'each bar carries a year',
+    chart.series[0].points.every((point) => /^\d{4}-\d{2}$/.test(point.t)),
+    'each bar carries a month key',
   );
-  // The year labels read as years, not as dates.
-  assert.ok(chart.series[0].points.some((point) => point.t.startsWith(String(new Date().getFullYear()))));
-  const tile = content.components.find((c) => c.type === 'value');
-  assert.ok(Number.isFinite(tile.value), 'the 5-year total');
+  assert.equal(chart.series[0].name.en, 'Monthly production');
+  assert.match(headingOf(content).text.en, new RegExp(`${year} · `), 'the year is the heading period');
 });
 
-test('the production widget navigates back in the current view', async () => {
+test('the production widget steps back with Previous and forward with the active tab', async () => {
   const gladys = createFakeGladys();
   await tempStats();
   registerWidgets(gladys);
@@ -390,23 +416,61 @@ test('the production widget navigates back in the current view', async () => {
 
   await productionWidget(gladys, { language: 'fr' });
 
-  const toast = await productionAction(gladys)('nav', { dir: -1 }, { settings: {} });
+  const toast = await productionAction(gladys)('nav', undefined, { settings: {} });
   assert.match(toast.fr, /Jour précédent/);
 
   const previous = await productionWidget(gladys, { language: 'fr' });
-  const tile = previous.components.find((c) => c.type === 'value');
-  assert.equal(tile.value, 4.2, 'yesterday total');
+  assert.match(headingOf(previous).text.fr, /4,2 kWh/, 'yesterday total');
   assert.ok(
-    previous.components.some((c) => c.type === 'text' && /Pas de détail horaire/.test(c.text.fr)),
+    previous.components.some((c) => c.type === 'text' && c.variant === 'caption' && /Pas de détail horaire/.test(c.text.fr)),
     'no hourly detail for a day recorded before this version',
   );
+  // In the past, the active tab becomes the Next button (keeps 4 buttons).
+  assert.deepEqual(buttonsOf(previous).map((b) => b.label.en), ['Next day', 'Month', 'Year', 'Previous']);
+  assert.equal(buttonsOf(previous)[0].action.key, 'nav_next');
+  assert.equal(buttonsOf(previous)[0].style, 'primary');
 
-  // The month tab resets the period of the month view.
-  await productionAction(gladys)('view_month', undefined, { settings: {} });
-  await productionAction(gladys)('nav', { dir: -1 }, { settings: {} });
-  await productionAction(gladys)('view_day', undefined, { settings: {} });
+  const nextToast = await productionAction(gladys)('nav_next', undefined, { settings: {} });
+  assert.match(nextToast.fr, /Jour suivant/);
   const back = await productionWidget(gladys, { language: 'fr' });
-  assert.equal(back.components.find((c) => c.type === 'value').value, 2.0, 'today again');
+  assert.match(headingOf(back).text.fr, /2 kWh/, 'today again');
+  assert.deepEqual(buttonsOf(back).map((b) => b.label.en), ['Day', 'Month', 'Year', 'Previous']);
+
+  const blocked = await productionAction(gladys)('nav_next', undefined, { settings: {} });
+  assert.match(blocked.fr, /Période courante/, 'cannot go past the current period');
+
+  // Any other tab switches view and comes back to the current period.
+  await productionAction(gladys)('nav', undefined, { settings: {} });
+  await productionAction(gladys)('view_month', undefined, { settings: {} });
+  const monthView = await productionWidget(gladys, { language: 'fr' });
+  assert.deepEqual(buttonsOf(monthView).map((b) => b.label.en), ['Day', 'Month', 'Year', 'Previous']);
+});
+
+test('the month view clamps navigation to the recorded months', async () => {
+  const gladys = createFakeGladys();
+  await tempStats();
+  registerWidgets(gladys);
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const previousMonth = addMonths(month, -1);
+  await recordDaily(`${previousMonth}-05`, 3.0);
+  await recordDaily(today(), 1.0);
+
+  await productionAction(gladys)('view_month', undefined, { settings: {} });
+  const back = await productionAction(gladys)('nav', undefined, { settings: {} });
+  assert.match(back.en, /previous month/);
+
+  const previous = await productionWidget(gladys, { language: 'en' });
+  assert.match(headingOf(previous).text.en, /3 kWh/, 'the previous month total');
+  assert.deepEqual(buttonsOf(previous).map((b) => b.label.en), ['Day', 'Next month', 'Year', 'Previous']);
+
+  const blocked = await productionAction(gladys)('nav', undefined, { settings: {} });
+  assert.match(blocked.en, /No recorded data before/, 'no older month was recorded');
+
+  const forward = await productionAction(gladys)('nav_next', undefined, { settings: {} });
+  assert.match(forward.en, /next month/);
+  const current = await productionWidget(gladys, { language: 'en' });
+  assert.match(headingOf(current).text.en, /1 kWh/, 'back to the current month');
 });
 
 test('the production widget cannot navigate before the first recorded day', async () => {
@@ -416,13 +480,13 @@ test('the production widget cannot navigate before the first recorded day', asyn
   await recordDaily(today(), 2.0);
 
   const action = productionAction(gladys);
-  await action('nav', { dir: -1 }, { settings: {} });
-  await action('nav', { dir: -1 }, { settings: {} });
-  const toast = await action('nav', { dir: -1 }, { settings: {} });
+  await action('nav', undefined, { settings: {} });
+  await action('nav', undefined, { settings: {} });
+  const toast = await action('nav', undefined, { settings: {} });
   assert.match(toast.en, /No recorded data before/, 'clamped, with an explicit toast');
 
   const content = await productionWidget(gladys, { language: 'en' });
-  assert.equal(content.components.find((c) => c.type === 'value').value, 2.0, 'still today');
+  assert.match(headingOf(content).text.en, /2 kWh/, 'still today');
 });
 
 // --- Strings (PV rows) widget ------------------------------------------------------
