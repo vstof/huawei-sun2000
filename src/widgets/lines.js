@@ -26,8 +26,9 @@ export function setStringsRefresh(fn) {
 
 /**
  * Handle the lines widget actions: `view_hourly` / `view_week` (switch
- * view, back to today) and `nav` (one step back). Each button carries its
- * own action key — the core drops buttons sharing an action key.
+ * view, back to today), `nav` (one step back) and `nav_next` (one step
+ * forward). Each button carries its own action key — the core drops
+ * buttons sharing an action key.
  */
 export async function handleStringsAction(actionKey) {
   const requestedView = actionKey.startsWith('view_') ? actionKey.slice('view_'.length) : null;
@@ -36,14 +37,19 @@ export async function handleStringsAction(actionKey) {
     stringsDayOffset = 0;
     return finishStringsAction('view');
   }
+  const forward = actionKey === 'nav_next';
   const step = stringsView === 'week' ? 7 : 1;
   const bounds = await dataBounds();
   const today = localDate();
   const min = bounds.firstDay ? -dayDiff(bounds.firstDay, today) : 0;
-  const requested = stringsDayOffset - step;
-  const clamped = Math.max(min, requested);
+  const requested = stringsDayOffset + (forward ? step : -step);
+  // Never before the first recorded day, never after the current one.
+  const clamped = Math.min(0, Math.max(min, requested));
   stringsDayOffset = clamped;
-  return finishStringsAction(clamped !== requested ? 'blocked' : 'nav');
+  if (clamped !== requested) {
+    return finishStringsAction(forward ? 'current' : 'blocked');
+  }
+  return finishStringsAction(forward ? 'next' : 'previous');
 }
 
 function finishStringsAction(kind) {
@@ -60,6 +66,12 @@ function finishStringsAction(kind) {
   }
   if (kind === 'blocked') {
     return { en: 'No recorded data before this period', fr: 'Pas de données enregistrées avant cette période' };
+  }
+  if (kind === 'current') {
+    return { en: 'Already showing the current period', fr: 'Période courante déjà affichée' };
+  }
+  if (kind === 'next') {
+    return { en: 'Showing the next period', fr: 'Période suivante affichée' };
   }
   return { en: 'Showing the previous period', fr: 'Période précédente affichée' };
 }
@@ -160,7 +172,8 @@ export async function stringsWidget(gladys, { language = 'en' } = {}) {
     }
   }
 
-  // Tab-like buttons (unique action keys) + one step back.
+  // Tab-like buttons (unique action keys) + Previous and Next side by side.
+  // Four buttons is the maximum the Gladys core renders in a widget.
   components.push(
     ...STRING_VIEWS.map((view) => ({
       type: 'button',
@@ -174,6 +187,12 @@ export async function stringsWidget(gladys, { language = 'en' } = {}) {
       label: { en: 'Previous', fr: 'Précédent' },
       icon: 'chevron-left',
       action: { key: 'nav' },
+    },
+    {
+      type: 'button',
+      label: { en: 'Next', fr: 'Suivant' },
+      icon: 'chevron-right',
+      action: { key: 'nav_next' },
     },
   );
 

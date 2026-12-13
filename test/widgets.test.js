@@ -498,6 +498,7 @@ test('the production widget cannot navigate before the first recorded day', asyn
 // --- Strings (PV rows) widget ------------------------------------------------------
 
 const stringsAction = (gladys) => gladys.handlers[`widgetAction:${WIDGET_KEYS.lines}`];
+const chartOf = (content) => content.components.find((c) => c.type === 'chart');
 
 test('the strings widget shows one live tile per reported row', async () => {
   const gladys = createFakeGladys();
@@ -535,9 +536,13 @@ test('the strings widget shows the hourly detail per row by default', async () =
   const buttons = content.components.filter((c) => c.type === 'button');
   assert.deepEqual(
     buttons.map((button) => button.label.en),
-    ['Hour by hour', '7 days', 'Previous'],
+    ['Hour by hour', '7 days', 'Previous', 'Next'],
   );
   assert.equal(buttons[0].style, 'primary', 'the active view tab');
+  assert.deepEqual(
+    buttons.slice(2).map((button) => button.action.key),
+    ['nav', 'nav_next'],
+  );
 });
 
 test('the strings widget switches to the 7-day view', async () => {
@@ -564,6 +569,50 @@ test('the strings widget switches to the 7-day view', async () => {
   assert.ok(Math.abs(observed[0].v - 9) < 1e-9, 'W x ms / 3.6e9 = kWh');
   const caption = content.components.find((c) => c.type === 'text');
   assert.match(caption.text.en, /Estimated/, 'the estimate is spelled out');
+});
+
+test('the strings widget steps back with Previous and forward with Next', async () => {
+  const gladys = createFakeGladys();
+  await tempStats();
+  registerWidgets(gladys);
+  await seedLive(gladys);
+  const yesterday = addDays(today(), -1);
+  await recordStrings(yesterday, { 1: 9000, 2: 7600 }, 3600000, 12);
+  await recordStrings(today(), { 1: 9000, 2: 7600 }, 3600000, 12);
+
+  const back = await stringsAction(gladys)('nav', undefined, { settings: {} });
+  assert.match(back.en, /previous period/);
+  const previous = await stringsWidget(gladys, { language: 'en' });
+  assert.ok(chartOf(previous).series[0].points[0].t.startsWith(yesterday), 'the previous day');
+  assert.deepEqual(buttonsOf(previous).map((b) => b.label.en), ['Hour by hour', '7 days', 'Previous', 'Next']);
+
+  const forward = await stringsAction(gladys)('nav_next', undefined, { settings: {} });
+  assert.match(forward.en, /next period/);
+  const current = await stringsWidget(gladys, { language: 'en' });
+  assert.ok(chartOf(current).series[0].points[0].t.startsWith(today()), 'back to today');
+
+  const blocked = await stringsAction(gladys)('nav_next', undefined, { settings: {} });
+  assert.match(blocked.en, /current period/, 'cannot go past the current day');
+});
+
+test('the strings widget steps a week at a time in the 7-day view', async () => {
+  const gladys = createFakeGladys();
+  await tempStats();
+  registerWidgets(gladys);
+  await seedLive(gladys, { statsDays: 8 }); // navigation clamps on recorded days
+  const lastWeek = addDays(today(), -7);
+  await recordStrings(lastWeek, { 1: 9000 }, 3600000, 12);
+  await recordStrings(today(), { 1: 9000 }, 3600000, 12);
+
+  await stringsAction(gladys)('view_week', undefined, { settings: {} });
+  await stringsAction(gladys)('nav', undefined, { settings: {} });
+  const previous = await stringsWidget(gladys, { language: 'en' });
+  assert.equal(chartOf(previous).series[0].points.at(-1).t, lastWeek, 'one week back');
+
+  const forward = await stringsAction(gladys)('nav_next', undefined, { settings: {} });
+  assert.match(forward.en, /next period/);
+  const current = await stringsWidget(gladys, { language: 'en' });
+  assert.equal(chartOf(current).series[0].points.at(-1).t, today(), 'one week forward');
 });
 
 test('the strings widget degrades gracefully without string data', async () => {

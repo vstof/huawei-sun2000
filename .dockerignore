@@ -10,3 +10,5 @@ scripts
 *.log
 Dockerfile
 .dockerignore
+.agents
+skills-lock.json

@@ -226,8 +226,9 @@ shows:
   U x I read from registers 32016+);
 - two views switched by tab-like buttons: **Hour by hour** (the hourly
   detail of the selected day, one series per row, 24 bars — the default)
-  and **7 days** (the estimated energy of each row, with **Previous** to
-  step back a day / a week).
+  and **7 days** (the estimated energy of each row). **Previous** and
+  **Next** sit side by side and step one day back / forward (one week in
+  the 7-day view).
 
 ⚠️ **This is an estimate**: the inverter counts no per-row energy. The
 module **integrates the measured power** between polls (× elapsed time);

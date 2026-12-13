@@ -21,6 +21,8 @@ All notable changes to this integration are documented here.
 - **Forward navigation**: a dedicated **Next** button sits to the right of
   **Previous**, so you can step both ways at any position without exceeding
   the four-button budget.
+- **PV lines widget: the same Next button** next to Previous (one day, or
+  one week in the 7-day view) to browse the per-row history forward.
 - `huawei-sun2000-gladys:1.11.0` image.
 
 ## [1.10.0]
