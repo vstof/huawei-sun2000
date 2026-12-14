@@ -117,7 +117,7 @@ Sans Node (Raspberry Pi par exemple), avec `jq` (`sudo apt install jq`) :
 ```bash
 git clone <ce-dépôt> huawei-sun2000 && cd huawei-sun2000
 docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-integration.json)" \
-  -t huawei-sun2000-gladys:1.12.0 .
+  -t huawei-sun2000-gladys:1.13.0 .
 ```
 
 > Le script `build:image` ajoute l'étiquette `io.gladysassistant.manifest` :
@@ -128,7 +128,7 @@ docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-int
 
 1. Allez dans **Intégrations** → bouton **« Installer une intégration »** (GitHub).
 2. Dépliez le lien **Mode développeur**.
-3. Collez le nom d'image : `huawei-sun2000-gladys:1.12.0`
+3. Collez le nom d'image : `huawei-sun2000-gladys:1.13.0`
    (le manifeste est lu automatiquement dans les étiquettes de l'image).
 4. Cliquez sur **Installer**.
 
@@ -362,7 +362,7 @@ configuré (par défaut `gladys/solar/huawei`) est :
 
 `power` est la puissance de production AC en W, `total` l'index de production
 cumulé en kWh et `daily` la production du jour en kWh. L'intégration compteur P1
-(v1.1+) peut s'abonner à ce topic pour calculer l'autoconsommation solaire, le
+(v1.2+) peut s'abonner à ce topic pour calculer l'autoconsommation solaire, le
 taux d'autoconsommation et un graphique d'énergie empilé, sans scénario Gladys
 ni second client Modbus. Une panne du broker est journalisée et ignorée : elle
 n'interrompt jamais la lecture Modbus.

@@ -117,7 +117,7 @@ Without Node (a Raspberry Pi for instance), with `jq` (`sudo apt install jq`):
 ```bash
 git clone <this-repo> huawei-sun2000 && cd huawei-sun2000
 docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-integration.json)" \
-  -t huawei-sun2000-gladys:1.12.0 .
+  -t huawei-sun2000-gladys:1.13.0 .
 ```
 
 > The `build:image` script adds the `io.gladysassistant.manifest` label: this
@@ -128,7 +128,7 @@ docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-int
 
 1. Go to **Integrations** → the **"Install an integration"** button (GitHub).
 2. Unfold the **Developer mode** link.
-3. Paste the image name: `huawei-sun2000-gladys:1.12.0`
+3. Paste the image name: `huawei-sun2000-gladys:1.13.0`
    (the manifest is read automatically from the image labels).
 4. Click **Install**.
 
@@ -363,7 +363,7 @@ local broker at every poll. The retained payload on the configured topic
 ```
 
 `power` is the AC production in W, `total` the lifetime production index in kWh
-and `daily` today's production in kWh. The P1 meter integration (v1.1+) can
+and `daily` today's production in kWh. The P1 meter integration (v1.2+) can
 subscribe to this topic to compute solar self-consumption, autoconsumption and
 a stacked energy chart, with no Gladys scene and no second Modbus client.
 Broker failures are logged and ignored: they never stop the Modbus polling.

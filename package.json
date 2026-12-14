@@ -1,6 +1,6 @@
 {
   "name": "gladys-integration-huawei-sun2000",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "private": true,
   "description": "Gladys Assistant external integration for Huawei SUN2000 solar inverters (local Modbus TCP).",
   "type": "module",
@@ -8,7 +8,8 @@
   "scripts": {
     "start": "node index.js",
     "test": "node --test",
-    "build:image": "node scripts/build.js"
+    "build:image": "node scripts/build.js",
+    "publish:image": "node scripts/publish.js"
   },
   "engines": {
     "node": ">=22"
