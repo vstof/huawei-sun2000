@@ -7,7 +7,7 @@
     "fr": "Supervision locale d'un onduleur solaire Huawei SUN2000 : production, réseau et compteur."
   },
   "version": "1.13.0",
-  "docker_image": "huawei-sun2000-gladys:1.13.0",
+  "docker_image": "ghcr.io/vstof/gladys-huawei-sun2000:1.13.0",
   "gladys_version": ">=5.1.0",
   "categories": ["energy"],
   "transports": ["local"],

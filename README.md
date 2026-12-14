@@ -96,7 +96,7 @@ npm run build:image     # docker build + étiquette io.gladysassistant.manifest
 > donnerait `MANIFEST_NOT_FOUND`.
 
 Puis dans Gladys : **Intégrations → Installer une intégration → Mode développeur →
-image Docker** `huawei-sun2000-gladys:1.13.0`. Détails dans [`docs/fr.md`](docs/fr.md).
+image Docker** `ghcr.io/vstof/gladys-huawei-sun2000:1.13.0`. Détails dans [`docs/fr.md`](docs/fr.md).
 
 ## Publier le dépôt GitHub (mainteneur)
 
