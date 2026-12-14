@@ -6,8 +6,8 @@
     "en": "Local monitoring of a Huawei SUN2000 solar inverter: production, grid data and power meter.",
     "fr": "Supervision locale d'un onduleur solaire Huawei SUN2000 : production, réseau et compteur."
   },
-  "version": "1.11.0",
-  "docker_image": "huawei-sun2000-gladys:1.11.0",
+  "version": "1.12.0",
+  "docker_image": "huawei-sun2000-gladys:1.12.0",
   "gladys_version": ">=5.1.0",
   "categories": ["energy"],
   "transports": ["local"],
@@ -102,6 +102,66 @@
       "default": 60,
       "min": 60,
       "max": 3600
+    },
+    {
+      "key": "mqtt_intro",
+      "type": "section",
+      "label": { "en": "Publish production to MQTT (optional)", "fr": "Publier la production sur MQTT (optionnel)" },
+      "description": {
+        "en": "Publishes the AC production power and the production indices on your local MQTT broker at every poll. The P1 meter integration can subscribe to this topic to compute solar self-consumption and autoconsumption: no Gladys scene and no second Modbus client needed.",
+        "fr": "Publie la puissance de production AC et les index de production sur votre broker MQTT local à chaque relevé. L'intégration compteur P1 peut s'abonner à ce topic pour calculer l'autoconsommation solaire : aucun scénario Gladys et aucun second client Modbus nécessaires."
+      }
+    },
+    {
+      "key": "mqtt_publish_enabled",
+      "type": "boolean",
+      "label": { "en": "Enable MQTT publishing", "fr": "Activer la publication MQTT" },
+      "required": false,
+      "default": false
+    },
+    {
+      "key": "mqtt_publish_host",
+      "type": "string",
+      "label": { "en": "Broker address", "fr": "Adresse du broker" },
+      "description": {
+        "en": "IP or hostname of your MQTT broker (leave empty to disable publishing).",
+        "fr": "IP ou nom d'hôte de votre broker MQTT (laisser vide pour désactiver la publication)."
+      },
+      "placeholder": { "en": "e.g. 192.168.1.10", "fr": "ex. 192.168.1.10" },
+      "required": false
+    },
+    {
+      "key": "mqtt_publish_port",
+      "type": "number",
+      "label": { "en": "Broker port", "fr": "Port du broker" },
+      "required": false,
+      "default": 1883,
+      "min": 1,
+      "max": 65535
+    },
+    {
+      "key": "mqtt_publish_topic",
+      "type": "string",
+      "label": { "en": "Topic", "fr": "Topic" },
+      "description": {
+        "en": "Each poll publishes a JSON payload with power (W), total (kWh), daily (kWh) and a timestamp.",
+        "fr": "Chaque relevé publie un JSON avec power (W), total (kWh), daily (kWh) et un horodatage."
+      },
+      "placeholder": { "en": "gladys/solar/huawei", "fr": "gladys/solar/huawei" },
+      "required": false,
+      "default": "gladys/solar/huawei"
+    },
+    {
+      "key": "mqtt_publish_username",
+      "type": "string",
+      "label": { "en": "Broker username", "fr": "Utilisateur du broker" },
+      "required": false
+    },
+    {
+      "key": "mqtt_publish_password",
+      "type": "secret",
+      "label": { "en": "Broker password", "fr": "Mot de passe du broker" },
+      "required": false
     }
   ],
   "actions": [

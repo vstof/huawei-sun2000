@@ -117,7 +117,7 @@ Sans Node (Raspberry Pi par exemple), avec `jq` (`sudo apt install jq`) :
 ```bash
 git clone <ce-dépôt> huawei-sun2000 && cd huawei-sun2000
 docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-integration.json)" \
-  -t huawei-sun2000-gladys:1.11.0 .
+  -t huawei-sun2000-gladys:1.12.0 .
 ```
 
 > Le script `build:image` ajoute l'étiquette `io.gladysassistant.manifest` :
@@ -128,7 +128,7 @@ docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-int
 
 1. Allez dans **Intégrations** → bouton **« Installer une intégration »** (GitHub).
 2. Dépliez le lien **Mode développeur**.
-3. Collez le nom d'image : `huawei-sun2000-gladys:1.11.0`
+3. Collez le nom d'image : `huawei-sun2000-gladys:1.12.0`
    (le manifeste est lu automatiquement dans les étiquettes de l'image).
 4. Cliquez sur **Installer**.
 
@@ -188,8 +188,9 @@ widget dont les boutons changent la vue affichée.
 
 ### « Huawei SUN2000 — Production » — un widget, trois vues
 
-Le bouton **Vue : Jour / Mois / Année** ouvre un petit formulaire pour choisir
-la période affichée. Chaque période est tracée à la granularité plus fine :
+Le bouton **Vue : Jour / Mois / Année** passe à la vue suivante à chaque appui
+(Jour → Mois → Année → Jour) : pas de formulaire, pas de bouton Envoyer.
+Chaque période est tracée à la granularité plus fine :
 
 - **Jour** : la production du jour sélectionné **heure par heure**
   (24 barres) ;
@@ -206,7 +207,7 @@ aucune valeur n'est inventée.
 
 **Précédent** et **Suivant** sont côte à côte (Suivant à droite de Précédent) :
 chacun recule ou avance d'une période, quelle que soit la position courante.
-Choisir une vue dans le formulaire revient à la période courante. La
+Chaque changement de vue revient à la période courante de cette vue. La
 navigation s'arrête à la première période enregistrée (message explicite
 au-delà) et ne peut pas dépasser la période courante ; après un redémarrage
 du module, la vue revient à la période courante.
@@ -342,3 +343,26 @@ widgets** — est fourni en deux langues et suit la langue de votre compte.
   dérivé du registre 32089 : codes « Arrêté » → OFF, codes « Démarrage /
   Connecté » → ON ; en veille sans irradiation, rien n'est publié (l'état
   affiché ne change pas).
+
+## Publier la production sur MQTT (optionnel)
+
+Activez **Publication MQTT** dans la configuration pour envoyer la production
+sur votre broker local à chaque relevé. La charge JSON retenue sur le topic
+configuré (par défaut `gladys/solar/huawei`) est :
+
+```json
+{
+  "source": "huawei-sun2000",
+  "power": 1234.5,
+  "total": 12345.67,
+  "daily": 4.2,
+  "ts": "2026-12-14T12:00:00.000Z"
+}
+```
+
+`power` est la puissance de production AC en W, `total` l'index de production
+cumulé en kWh et `daily` la production du jour en kWh. L'intégration compteur P1
+(v1.1+) peut s'abonner à ce topic pour calculer l'autoconsommation solaire, le
+taux d'autoconsommation et un graphique d'énergie empilé, sans scénario Gladys
+ni second client Modbus. Une panne du broker est journalisée et ignorée : elle
+n'interrompt jamais la lecture Modbus.

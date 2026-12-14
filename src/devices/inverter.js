@@ -39,6 +39,7 @@ import {
 import { createModbusClient } from '../modbus.js';
 import { t, messageIn, bilingualStatus } from '../i18n.js';
 import { recordDaily, recordStrings, localDate } from '../stats.js';
+import { publishSolarSnapshot } from '../mqtt-publisher.js';
 
 const DEVICE_TYPE = 'inverter';
 
@@ -643,6 +644,14 @@ export const inverter = {
     // total for the month/year buckets, and the delta since the previous
     // poll for the hourly profile.
     updateLiveSnapshot({ power, ...optional });
+    // Optional MQTT bridge: publish the production so the P1 meter plugin can
+    // compute solar self-consumption and autoconsumption. A broker failure is
+    // logged and ignored — Modbus polling and Gladys states come first.
+    try {
+      await publishSolarSnapshot(config, getLiveSnapshot());
+    } catch (publishError) {
+      logger.debug(`MQTT publish skipped: ${publishError.message}`);
+    }
     if (optional.energy) {
       const today = localDate();
       const daily = u32(optional.energy, 8) / 100;

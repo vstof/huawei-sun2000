@@ -28,6 +28,9 @@ Smart Dongle, port 502).
   7 jours de l'énergie estimée par ligne).
 - **Statistiques jour / mois / année (+ détail horaire)** cumulées
   localement sous `/data` (les jours non observés ne sont pas inventés).
+- **Publication MQTT optionnelle** de la production (puissance W, index total
+  et du jour en kWh) pour l'intégration compteur P1 : autoconsommation et
+  graphique d'énergie solaire sans scénario Gladys ni second client Modbus.
 
 📖 Documentation utilisateur : [`docs/fr.md`](docs/fr.md) (FR) ·
 [`docs/en.md`](docs/en.md) (EN)
@@ -93,7 +96,7 @@ npm run build:image     # docker build + étiquette io.gladysassistant.manifest
 > donnerait `MANIFEST_NOT_FOUND`.
 
 Puis dans Gladys : **Intégrations → Installer une intégration → Mode développeur →
-image Docker** `huawei-sun2000-gladys:1.11.0`. Détails dans [`docs/fr.md`](docs/fr.md).
+image Docker** `huawei-sun2000-gladys:1.12.0`. Détails dans [`docs/fr.md`](docs/fr.md).
 
 ## Publier le dépôt GitHub (mainteneur)
 
@@ -102,7 +105,7 @@ manifeste doit être à la racine du dépôt par défaut) :
 
 ```bash
 cd huawei-sun2000
-git init && git add -A && git commit -m "Huawei SUN2000 integration 1.11.0"
+git init && git add -A && git commit -m "Huawei SUN2000 integration 1.12.0"
 git remote add origin git@github.com:<votre-compte>/gladys-huawei-sun2000.git
 git push -u origin main        # ou master, selon la branche créée
 ```
@@ -129,7 +132,7 @@ automatiquement sur ghcr.io à chaque push :
    et une image privée est refusée au pull anonyme).
 3. Mettre à jour `docker_image` dans `gladys-assistant-integration.json` :
    ```json
-   "docker_image": "ghcr.io/<votre-compte>/gladys-huawei-sun2000:1.11.0"
+   "docker_image": "ghcr.io/<votre-compte>/gladys-huawei-sun2000:1.12.0"
    ```
    puis commit + push (les tests vérifient la cohérence version/manifeste, le
    workflow republie l'image au même tag).

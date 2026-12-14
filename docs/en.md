@@ -117,7 +117,7 @@ Without Node (a Raspberry Pi for instance), with `jq` (`sudo apt install jq`):
 ```bash
 git clone <this-repo> huawei-sun2000 && cd huawei-sun2000
 docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-integration.json)" \
-  -t huawei-sun2000-gladys:1.11.0 .
+  -t huawei-sun2000-gladys:1.12.0 .
 ```
 
 > The `build:image` script adds the `io.gladysassistant.manifest` label: this
@@ -128,7 +128,7 @@ docker build --label "io.gladysassistant.manifest=$(jq -c . gladys-assistant-int
 
 1. Go to **Integrations** → the **"Install an integration"** button (GitHub).
 2. Unfold the **Developer mode** link.
-3. Paste the image name: `huawei-sun2000-gladys:1.11.0`
+3. Paste the image name: `huawei-sun2000-gladys:1.12.0`
    (the manifest is read automatically from the image labels).
 4. Click **Install**.
 
@@ -195,8 +195,9 @@ production lives in a single widget whose buttons switch the displayed view.
 
 ### "Huawei SUN2000 — Production" — one widget, three views
 
-A **View: Day / Month / Year** button opens a small form to choose the
-period on display. Each period is charted at the finer grain:
+A **View: Day / Month / Year** button cycles to the next view on each tap
+(Day → Month → Year → Day): no form, no Send button. Each period is charted
+at the finer grain:
 
 - **Day**: the selected day's production **hour by hour** (24 bars);
 - **Month**: the selected month's production **day by day** (one bar per
@@ -212,7 +213,7 @@ invented.
 
 **Previous** and **Next** sit side by side (Next to the right of Previous):
 each steps one period back or forward, whatever the current position.
-Choosing a view in the picker returns to the current period. Navigation
+Every view change returns to that view's current period. Navigation
 stops at the first recorded period (an explicit message beyond) and cannot
 go past the current one; after a module restart the view comes back to the
 current period.
@@ -344,3 +345,25 @@ provided in both languages and follows your account language.
   32089: "shut down" codes → OFF, "starting / on-grid" codes → ON; in
   standby-without-irradiation nothing is published (the displayed state does
   not change).
+
+## Publishing production to MQTT (optional)
+
+Enable **MQTT publishing** in the configuration to send the production to your
+local broker at every poll. The retained payload on the configured topic
+(default `gladys/solar/huawei`) looks like:
+
+```json
+{
+  "source": "huawei-sun2000",
+  "power": 1234.5,
+  "total": 12345.67,
+  "daily": 4.2,
+  "ts": "2026-12-14T12:00:00.000Z"
+}
+```
+
+`power` is the AC production in W, `total` the lifetime production index in kWh
+and `daily` today's production in kWh. The P1 meter integration (v1.1+) can
+subscribe to this topic to compute solar self-consumption, autoconsumption and
+a stacked energy chart, with no Gladys scene and no second Modbus client.
+Broker failures are logged and ignored: they never stop the Modbus polling.

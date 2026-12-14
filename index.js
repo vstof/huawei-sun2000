@@ -26,6 +26,7 @@ import {
   findBlueprintByDevice,
 } from './src/devices/index.js';
 import { resetConnectionCache } from './src/devices/inverter.js';
+import { configureMqttPublisher, stopMqttPublisher } from './src/mqtt-publisher.js';
 
 const gladys = new GladysIntegration();
 
@@ -83,6 +84,7 @@ gladys.onConfigUpdated(async (newConfig) => {
   // The address, the port or the slave id may have changed: forget what was
   // cached about the previous unit, then re-publish the (idempotent) devices.
   resetConnectionCache();
+  await configureMqttPublisher(config);
   await gladys.publishDiscoveredDevices(buildDiscoveredDevices(gladys, config));
 });
 
@@ -94,6 +96,7 @@ gladys.on('connected', async () => {
     // 1) Fetch the config filled in by the user.
     config = normalizeConfig(await gladys.getConfig());
     resetConnectionCache();
+    await configureMqttPublisher(config);
     // 2) (Re)publish the device as soon as we are connected.
     await gladys.publishDiscoveredDevices(buildDiscoveredDevices(gladys, config));
     // 3) The application-level status is published by the first poll: being
@@ -109,6 +112,7 @@ gladys.on('connected', async () => {
 // --- Graceful shutdown -------------------------------------------------------
 gladys.handleShutdown((signal) => {
   logger.info(`Received ${signal} -> graceful shutdown`);
+  stopMqttPublisher();
 });
 
 // --- Startup -----------------------------------------------------------------

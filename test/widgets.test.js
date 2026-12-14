@@ -349,17 +349,31 @@ test('the production widget opens on the day view: hourly chart + period heading
   assert.equal(chart.series[0].points[14].v, 0.5);
   assert.equal(chart.series[0].points.filter((point) => point.v > 0).length, 3, 'the observed hours');
 
-  // One view picker, then Previous immediately followed by Next.
+  // One view cycle button, then Previous immediately followed by Next.
   const buttons = buttonsOf(content);
   assert.deepEqual(buttons.map((button) => button.label.en), ['View: Day', 'Previous', 'Next']);
-  assert.equal(buttons[0].style, 'primary', 'the view picker stands out');
-  assert.equal(buttons[0].action.key, 'view_select');
-  const field = buttons[0].action.fields[0];
-  assert.equal(field.key, 'view');
-  assert.equal(field.type, 'select');
-  assert.deepEqual(field.options.map((option) => option.value), ['day', 'month', 'year']);
-  assert.equal(field.default, 'day', 'the form is pre-filled with the current view');
+  assert.equal(buttons[0].style, 'primary', 'the view button stands out');
+  assert.equal(buttons[0].action.key, 'view_next', 'one tap cycles the view, no form');
+  assert.equal(buttons[0].action.fields, undefined, 'no form means no Send button');
   assert.deepEqual(buttons.slice(1).map((button) => button.action.key), ['nav', 'nav_next']);
+});
+
+test('the View button cycles Day → Month → Year → Day in one tap each', async () => {
+  const gladys = createFakeGladys();
+  await tempStats();
+  registerWidgets(gladys);
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  await recordDaily(`${month}-01`, 2.0);
+  await recordDaily(today(), 1.0);
+
+  const action = productionAction(gladys);
+  for (const label of ['View: Month', 'View: Year', 'View: Day']) {
+    const toast = await action('view_next', undefined, { settings: {} });
+    assert.match(toast.en, /view/);
+    const content = await productionWidget(gladys, { language: 'en' });
+    assert.equal(buttonsOf(content)[0].label.en, label);
+  }
 });
 
 test('the production widget switches to the month view (one bar per day)', async () => {
@@ -444,10 +458,9 @@ test('the production widget steps back with Previous and forward with Next', asy
   const blocked = await productionAction(gladys)('nav_next', undefined, { settings: {} });
   assert.match(blocked.fr, /Période courante/, 'cannot go past the current period');
 
-  // The picker switches view (through its form value) and returns to the
-  // current period.
+  // The View button switches view and returns to the current period.
   await productionAction(gladys)('nav', undefined, { settings: {} });
-  await productionAction(gladys)('view_select', undefined, { settings: {}, values: { view: 'month' } });
+  await productionAction(gladys)('view_next', undefined, { settings: {} });
   const monthView = await productionWidget(gladys, { language: 'fr' });
   assert.deepEqual(buttonsOf(monthView).map((b) => b.label.en), ['View: Month', 'Previous', 'Next']);
 });

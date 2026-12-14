@@ -2,6 +2,17 @@
 
 All notable changes to this integration are documented here.
 
+## [1.12.0]
+
+### Added
+
+- **Optional MQTT publishing** of the production for other integrations: at
+  every poll, a retained JSON payload on a configurable topic carries the AC
+  power (W), the lifetime index (kWh) and today's production (kWh). This lets
+  the P1 meter integration compute exact autoconsumption and the solar part of
+  its energy chart without a Gladys scene or a second Modbus client. Disabled
+  by default; broker address, port, topic and credentials are configurable.
+
 ## [1.11.0]
 
 ### Changed
@@ -14,7 +25,8 @@ All notable changes to this integration are documented here.
 - **Year view is now month by month** (one bar per recorded month of the
   selected year) instead of a 5-year comparison.
 - The three view tabs are replaced by one **View: Day / Month / Year** button
-  that opens a small form (Gladys allows only four buttons per widget).
+  that cycles to the next view in a single tap — no form, no Send button
+  (Gladys allows only four buttons per widget).
 
 ### Added
 
