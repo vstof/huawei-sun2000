@@ -6,6 +6,11 @@ All notable changes to this integration are documented here.
 
 ### Fixed
 
+- **PV lines widget no longer blanks out at night or after a Raspberry Pi
+  restart**: the hourly and 7-day charts are now drawn from the recorded
+  per-row history, not from the live string power (zero at night, absent
+  until the first poll). Only the instantaneous power tiles disappear when
+  nothing is producing.
 - Docker image manifest label is escaped correctly on Windows and verified
   after build: installs no longer fail with `INVALID_MANIFEST`.
 - `npm run publish:image` builds and pushes a multi-arch image with that label.

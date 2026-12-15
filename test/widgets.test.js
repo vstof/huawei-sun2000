@@ -628,6 +628,47 @@ test('the strings widget steps a week at a time in the 7-day view', async () => 
   assert.equal(chartOf(current).series[0].points.at(-1).t, today(), 'one week forward');
 });
 
+test('the strings widget keeps the history visible after a restart (no live power)', async () => {
+  const gladys = createFakeGladys();
+  const dir = await mkdtemp(path.join(tmpdir(), 'huawei-widgets-'));
+  setStatsDir(dir);
+  const yesterday = addDays(today(), -1);
+  await recordStrings(yesterday, { 1: 9000, 2: 7600 }, 3600000, 12);
+  await recordStrings(today(), { 1: 9000, 2: 7600 }, 3600000, 12);
+
+  // A fresh process: the stats are reloaded from disk, the live snapshot is
+  // empty until the first poll.
+  setStatsDir(dir);
+  resetLiveSnapshotForTests();
+  registerWidgets(gladys);
+
+  const hourly = await stringsWidget(gladys, { language: 'en' });
+  assert.equal(hourly.components.filter((c) => c.type === 'value' && c.device_feature).length, 0, 'no live tile without a poll');
+  const chart = chartOf(hourly);
+  assert.ok(chart, 'the hourly history is still drawn');
+  assert.equal(chart.series.length, 2, 'lines 1 and 2');
+  assert.ok(Math.abs(chart.series[0].points[12].v - 9) < 1e-9);
+  assert.ok(Math.abs(chart.series[1].points[12].v - 7.6) < 1e-9);
+
+  await stringsAction(gladys)('view_week', undefined, { settings: {} });
+  const week = await stringsWidget(gladys, { language: 'en' });
+  assert.equal(chartOf(week).series.length, 2, 'the 7-day history is still drawn');
+  assert.ok(chartOf(week).series[0].points.some((point) => point.v > 0));
+});
+
+test('the strings widget keeps the history at night when no string is producing', async () => {
+  const gladys = createFakeGladys();
+  await tempStats();
+  await recordStrings(today(), { 1: 9000, 2: 7600 }, 3600000, 12);
+  // A poll happened (AC power is live) but the strings read 0 V.
+  setClientFactoryForTests(() => stubClient({ strings: new Uint16Array(8) }));
+  await inverter.onPoll(gladys, config);
+
+  const content = await stringsWidget(gladys, { language: 'en' });
+  assert.equal(content.components.filter((c) => c.type === 'value' && c.device_feature).length, 0, 'no instantaneous power at night');
+  assert.equal(chartOf(content).series.length, 2, 'the per-row history is still shown');
+});
+
 test('the strings widget degrades gracefully without string data', async () => {
   const gladys = createFakeGladys();
   await tempStats();

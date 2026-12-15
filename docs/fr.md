@@ -225,6 +225,10 @@ widget montre :
   **Suivant** sont côte à côte et reculent / avancent d'un jour (d'une
   semaine en vue 7 jours).
 
+Les graphiques sont tracés à partir de l'historique enregistré : ils restent
+visibles la nuit et juste après un redémarrage — seules les tuiles de
+puissance instantanée disparaissent lorsqu'aucune rangée ne produit.
+
 ⚠️ **C'est une estimation** : l'onduleur ne compte pas l'énergie par
 rangée. Le module **intègre la puissance mesurée** entre deux relevés
 (× durée écoulée) ; les périodes hors ligne ne sont pas comptées — un

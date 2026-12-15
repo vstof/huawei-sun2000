@@ -231,6 +231,10 @@ shows:
   **Next** sit side by side and step one day back / forward (one week in
   the 7-day view).
 
+The charts are drawn from the recorded history, so they stay visible at night
+and right after a restart — only the live power tiles disappear when no row
+is producing.
+
 ⚠️ **This is an estimate**: the inverter counts no per-row energy. The
 module **integrates the measured power** between polls (× elapsed time);
 offline periods are not counted — an estimate must not invent what was not

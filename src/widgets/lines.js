@@ -80,10 +80,12 @@ export async function stringsWidget(gladys, { language = 'en' } = {}) {
   const live = getLiveSnapshot();
   const components = [];
 
-  // Live tiles for the lines the inverter actually reports (a row with no
-  // data never appears).
-  const rows = live?.stringPowers ? Object.keys(live.stringPowers).map(Number).sort((a, b) => a - b) : [];
-  for (const row of rows.slice(0, 4)) {
+  // Live tiles follow the last poll only: at night the strings read 0 V, so
+  // there is no instantaneous power to show. The charts below do NOT depend
+  // on them — they come from the persisted per-row history, which survives
+  // both night and a restart of the Raspberry Pi.
+  const liveRows = live?.stringPowers ? Object.keys(live.stringPowers).map(Number).sort((a, b) => a - b) : [];
+  for (const row of liveRows.slice(0, 4)) {
     components.push({
       type: 'value',
       device_feature: featureExternalId(gladys, `pv${row}_power`),
@@ -94,7 +96,12 @@ export async function stringsWidget(gladys, { language = 'en' } = {}) {
   }
 
   const date = addDays(localDate(), stringsDayOffset);
-  const seriesOf = (valuesFor) =>
+  const isCurrentDay = date === localDate();
+  // A chart's rows are the ones observed in the stored history, plus the
+  // live ones when looking at the current day (their first poll may not have
+  // booked any energy yet). Never invent a row on a past day.
+  const chartRows = (...groups) => [...new Set(groups.flat().map(Number))].sort((a, b) => a - b);
+  const seriesOf = (rows, valuesFor) =>
     rows.slice(0, 4).map((row) => ({
       name: { en: `Line ${row}`, fr: `Ligne ${row}` },
       points: valuesFor(row),
@@ -116,18 +123,18 @@ export async function stringsWidget(gladys, { language = 'en' } = {}) {
     },
   };
 
-  if (rows.length === 0) {
-    components.push(noRowsText);
-  } else if (stringsView === 'hourly') {
-    // The hourly detail of the day: one series per row, 24 bars.
+  if (stringsView === 'hourly') {
+    // The hourly detail of the day: one series per row, 24 bars — from the
+    // stored profile, whether or not a string is producing right now.
     const hourly = await stringsHourly(date);
     if (hourly) {
+      const rows = chartRows(Object.keys(hourly), isCurrentDay ? liveRows : []);
       components.push({
         type: 'chart',
         chart_type: 'bar',
         title: { en: dayLabel(date, 'en'), fr: dayLabel(date, 'fr') },
         unit: 'kWh',
-        series: seriesOf((row) =>
+        series: seriesOf(rows, (row) =>
           (hourly[String(row)] ?? new Array(24).fill(0)).map((kwh, hour) => ({
             t: `${date}T${String(hour).padStart(2, '0')}:00:00`,
             v: round(kwh),
@@ -136,17 +143,22 @@ export async function stringsWidget(gladys, { language = 'en' } = {}) {
       });
       components.push(caption);
     } else {
-      components.push({
-        type: 'text',
-        variant: 'caption',
-        text: {
-          en: 'No hourly line data for this day.',
-          fr: 'Pas de détail horaire par ligne.',
-        },
-      });
+      components.push(
+        liveRows.length === 0 && (await stringsOfDay(date)) === null
+          ? noRowsText
+          : {
+              type: 'text',
+              variant: 'caption',
+              text: {
+                en: 'No hourly line data for this day.',
+                fr: 'Pas de détail horaire par ligne.',
+              },
+            },
+      );
     }
   } else {
-    // The last 7 days ending on the selected date.
+    // The last 7 days ending on the selected date, read from the stored
+    // per-day estimates (a night with no live power still has a past).
     const dates = [];
     for (let back = 6; back >= 0; back -= 1) {
       dates.push(addDays(date, -back));
@@ -154,6 +166,10 @@ export async function stringsWidget(gladys, { language = 'en' } = {}) {
     const perDay = await Promise.all(dates.map((day) => stringsOfDay(day)));
     const observed = perDay.filter((entry) => entry !== null);
     if (observed.length > 0) {
+      const rows = chartRows(
+        observed.flatMap((entry) => Object.keys(entry)),
+        isCurrentDay ? liveRows : [],
+      );
       components.push({
         type: 'chart',
         chart_type: 'bar',
@@ -162,7 +178,7 @@ export async function stringsWidget(gladys, { language = 'en' } = {}) {
           fr: `7 jours jusqu'au ${dayLabel(date, 'fr')}`,
         },
         unit: 'kWh',
-        series: seriesOf((row) =>
+        series: seriesOf(rows, (row) =>
           dates.map((day, index) => ({ t: day, v: round(perDay[index]?.[String(row)] ?? 0) })),
         ),
       });
